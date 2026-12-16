@@ -55,6 +55,7 @@ import certificateTemplateRoutes from "./routes/certificateTemplate.routes.js";
 import onlineAdmissionRoutes from "./routes/onlineAdmission.routes.js";
 import admissionSettingRoutes from "./routes/admissionSetting.routes.js";
 import studentAuthRoutes from "./routes/studentAuth.routes.js";
+import transportationRoutes from "./routes/transportation.routes.js";
 
 const app = express();
 // --------------------
@@ -159,6 +160,7 @@ app.use("/api/online-admission", onlineAdmissionRoutes);
 app.use("/api/admission-settings", admissionSettingRoutes);
 app.use("/api/visitors", visitorRoutes);
 app.use("/api/student-auth", studentAuthRoutes);
+app.use("/api/transportation", transportationRoutes);
 
 
 
