@@ -42,7 +42,12 @@ async function run() {
       },
       { upsert: true, new: true, runValidators: true }
     );
+    
+    const saved = await AdmissionSetting.findOne({
+  academicSession: "2027-2028"
+}).lean();
 
+console.log("SAVED SETTINGS:", saved);
     console.log("Admission settings successfully saved!");
   } catch (error) {
     console.error("ERROR:", error.message);
