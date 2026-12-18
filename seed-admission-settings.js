@@ -6,10 +6,9 @@ import AdmissionSetting from "./src/models/AdmissionSetting.js";
 
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
-dotenv.config({ path: "./.env" });
-import dotenv from "dotenv";
-import mongoose from "mongoose";
-import AdmissionSetting from "./src/models/AdmissionSetting.js";
+
+
+
 
 dotenv.config({ path: "./.env" });
 
