@@ -1,7 +1,7 @@
 
 import "dotenv/config";
 import mongoose from "mongoose";
-import AdmissionSetting from "./models/AdmissionSetting.js";
+import AdmissionSetting from "./src/models/AdmissionSetting.js";
 
 async function run() {
   try {
