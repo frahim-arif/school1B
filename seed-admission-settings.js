@@ -20,7 +20,10 @@ async function run() {
       throw new Error("MONGODB_URI .env file mein nahi mila.");
     }
 
-    await mongoose.connect(process.env.MONGODB_URI);
+  await mongoose.connect(process.env.MONGODB_URI);
+
+console.log("📦 Local Database:", mongoose.connection.name);
+console.log("🌐 Local MongoDB Host:", mongoose.connection.host);
 
     console.log("MongoDB connected!");
 
