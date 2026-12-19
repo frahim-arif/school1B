@@ -110,13 +110,18 @@ export const createTeacher = async (req, res) => {
 };
 
 // Get all teachers
+
 export const getTeachers = async (req, res) => {
   try {
-    const teachers = await Teacher.find()
-      .populate("departmentId", "name code status")
+    const teachers = await Teacher.find({ status: "Active" })
+      .select(
+        "name qualification experience departmentId classIds subjectIds photo status"
+      )
+      .populate("departmentId", "name code")
       .populate("classIds", "name")
       .populate("subjectIds", "name")
-      .sort({ createdAt: -1 });
+      .sort({ name: 1 })
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -124,13 +129,15 @@ export const getTeachers = async (req, res) => {
       teachers,
     });
   } catch (err) {
+    console.error("Get Teachers Error:", err);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch teachers",
-      error: err.message,
     });
   }
 };
+
 
 // Get a single teacher by ID
 export const getTeacherById = async (req, res) => {
