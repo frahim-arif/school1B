@@ -55,6 +55,18 @@ const certificateSchema = new mongoose.Schema(
       trim: true,
     },
 
+    staffId: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    designation: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
     className: {
       type: String,
       default: "",
@@ -84,10 +96,43 @@ const certificateSchema = new mongoose.Schema(
       trim: true,
     },
 
+    templateId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "CertificateTemplate",
+      default: null,
+    },
+
     templateName: {
       type: String,
       default: "Default",
       trim: true,
+    },
+
+    templateSnapshot: {
+      title: {
+        type: String,
+        default: "",
+      },
+      body: {
+        type: String,
+        default: "",
+      },
+      headerText: {
+        type: String,
+        default: "",
+      },
+      footerText: {
+        type: String,
+        default: "",
+      },
+      signatureName: {
+        type: String,
+        default: "",
+      },
+      signatureDesignation: {
+        type: String,
+        default: "Principal",
+      },
     },
 
     status: {
@@ -98,6 +143,7 @@ const certificateSchema = new mongoose.Schema(
 
     issuedBy: {
       type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
       default: null,
     },
 
@@ -116,8 +162,8 @@ const certificateSchema = new mongoose.Schema(
 );
 
 certificateSchema.index({
-  certificateNumber: 1,
   recipientName: 1,
+  certificateType: 1,
 });
 
 const Certificate = mongoose.model("Certificate", certificateSchema);

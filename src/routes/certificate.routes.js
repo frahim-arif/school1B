@@ -1,4 +1,5 @@
 import express from "express";
+
 import {
   create,
   view,
@@ -7,21 +8,17 @@ import {
   revoke,
 } from "../controllers/certificate.controller.js";
 
+import { protect, adminOnly } from "../middleware/auth.js";
+
 const router = express.Router();
 
-// Create and issue a certificate
-router.post("/create", create);
-
-// Get all certificates with search and pagination
-router.get("/", view);
-
-// Verify certificate by certificate number
+// Public verification — login required nahi
 router.get("/verify/:certificateNumber", verify);
 
-// Get one certificate by MongoDB ID
-router.get("/single/:id", viewSingle);
-
-// Revoke an issued certificate
-router.patch("/:id/revoke", revoke);
+// Admin-only routes
+router.post("/create", protect, adminOnly, create);
+router.get("/", protect, adminOnly, view);
+router.get("/single/:id", protect, adminOnly, viewSingle);
+router.patch("/:id/revoke", protect, adminOnly, revoke);
 
 export default router;
