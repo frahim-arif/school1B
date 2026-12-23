@@ -1,10 +1,12 @@
+
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import Student from "../models/Student.js";
 
 // ==================================================
-// HELPER: REMOVE PASSWORD FROM RESPONSE
+// HELPER: SAFE STUDENT RESPONSE
 // ==================================================
+
 const safeStudent = (student) => {
   if (!student) return null;
 
@@ -18,42 +20,50 @@ const safeStudent = (student) => {
 };
 
 // ==================================================
-// HELPER: HANDLE MONGODB DUPLICATE KEY
+// HELPER: SESSION NORMALIZATION
 // ==================================================
+
+const normalizeSession = (value) => {
+  const session = String(value || "").trim();
+
+  const match = session.match(/^(\d{4})(?:\s*[-/]\s*(?:\d{2}|\d{4}))?$/);
+
+  return match ? match[1] : null;
+};
+
+// ==================================================
+// HELPER: DUPLICATE ERROR
+// ==================================================
+
 const handleDuplicateError = (err, res) => {
-  if (err.code === 11000) {
-    const field = Object.keys(err.keyPattern || {})[0];
+  if (err.code !== 11000) return null;
 
-    let message = "Student record already exists.";
+  const field = Object.keys(err.keyPattern || {})[0];
 
-    if (field === "username") {
-      message = "This student username is already taken.";
-    } else if (field === "admissionNo") {
-      message = "This admission number already exists.";
-    } else if (field === "sourceAdmissionId") {
-      message = "This online admission is already linked to a student.";
-    }
+  const messages = {
+    username: "This student username is already taken.",
+    admissionNo: "This admission number already exists.",
+    sourceAdmissionId: "This online admission is already linked to a student.",
+  };
 
-    return res.status(409).json({
-      success: false,
-      message,
-      duplicateField: field || null,
-    });
-  }
-
-  return null;
+  return res.status(409).json({
+    success: false,
+    message: messages[field] || "Student record already exists.",
+    duplicateField: field || null,
+  });
 };
 
 // ==================================================
 // CREATE STUDENT
 // ==================================================
+
 export const createStudent = async (req, res) => {
   try {
     const {
       username,
       password,
       ...studentData
-    } = req.body;
+    } = req.body || {};
 
     if (!username || !String(username).trim()) {
       return res.status(400).json({
@@ -82,7 +92,10 @@ export const createStudent = async (req, res) => {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(String(password), 10);
+    const hashedPassword = await bcrypt.hash(
+      String(password),
+      10
+    );
 
     const student = await Student.create({
       ...studentData,
@@ -120,6 +133,7 @@ export const createStudent = async (req, res) => {
 // GET ALL STUDENTS
 // GET /api/students
 // ==================================================
+
 export const getStudents = async (req, res) => {
   try {
     const {
@@ -131,27 +145,49 @@ export const getStudents = async (req, res) => {
 
     const filter = {};
 
+    // Session filter supports both 2026 and 2026-2027
     if (session && session !== "All Sessions") {
-      filter.session = String(session).trim();
+      const year = normalizeSession(session);
+
+      if (!year) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid academic session.",
+        });
+      }
+
+      filter.session = {
+        $regex: `^${year}(?:\\s*[-/]\\s*(?:\\d{2}|\\d{4}))?$`,
+      };
     }
 
+    // Class filter
     if (className && className !== "All Classes") {
       filter.className = String(className).trim();
     }
 
-    if (status) {
+    // Status filter
+    if (status && status !== "All Status") {
       filter.status = String(status).trim();
     }
 
+    // Search filter
     if (search && String(search).trim()) {
       const term = String(search).trim();
 
+      const escaped = term.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
       filter.$or = [
-        { firstName: { $regex: term, $options: "i" } },
-        { lastName: { $regex: term, $options: "i" } },
-        { admissionNo: { $regex: term, $options: "i" } },
-        { phone: { $regex: term, $options: "i" } },
-        { fatherName: { $regex: term, $options: "i" } },
+        { firstName: { $regex: escaped, $options: "i" } },
+        { houseName: { $regex: escaped, $options: "i" } },
+        { lastName: { $regex: escaped, $options: "i" } },
+        { admissionNo: { $regex: escaped, $options: "i" } },
+        { phone: { $regex: escaped, $options: "i" } },
+        { fatherName: { $regex: escaped, $options: "i" } },
+        { username: { $regex: escaped, $options: "i" } },
       ];
     }
 
@@ -180,6 +216,7 @@ export const getStudents = async (req, res) => {
 // GET SINGLE STUDENT
 // GET /api/students/:id
 // ==================================================
+
 export const getStudentById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -221,6 +258,7 @@ export const getStudentById = async (req, res) => {
 // UPDATE STUDENT
 // PUT /api/students/:id
 // ==================================================
+
 export const updateStudent = async (req, res) => {
   try {
     const { id } = req.params;
@@ -236,9 +274,9 @@ export const updateStudent = async (req, res) => {
       password,
       username,
       ...updateData
-    } = req.body;
+    } = req.body || {};
 
-    // Password ko kabhi plaintext mein save nahi karna.
+    // Hash password before saving
     if (password !== undefined && password !== "") {
       if (String(password).length < 6) {
         return res.status(400).json({
@@ -253,6 +291,7 @@ export const updateStudent = async (req, res) => {
       );
     }
 
+    // Username validation
     if (username !== undefined) {
       const cleanUsername = String(username).trim().toLowerCase();
 
@@ -324,6 +363,7 @@ export const updateStudent = async (req, res) => {
 // DELETE STUDENT
 // DELETE /api/students/:id
 // ==================================================
+
 export const deleteStudent = async (req, res) => {
   try {
     const { id } = req.params;
