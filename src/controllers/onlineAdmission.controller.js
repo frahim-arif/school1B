@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 import OnlineAdmission from "../models/OnlineAdmission.js";
 import AdmissionSetting from "../models/AdmissionSetting.js";
+import Student from "../models/Student.js";
 
 const validStatuses = [
   "Pending",
@@ -12,34 +13,83 @@ const validStatuses = [
 
 const SCHOOL_TIMEZONE = "Asia/Kolkata";
 
-// Automatically calculate academic session.
-// Academic year: 1 April to 31 March.
+// ==========================================
+// ACADEMIC SESSION: JANUARY TO DECEMBER
+// ==========================================
+
 const getCurrentAcademicSession = () => {
-  const parts = new Intl.DateTimeFormat("en-IN", {
+  const year = new Intl.DateTimeFormat("en-IN", {
     timeZone: SCHOOL_TIMEZONE,
     year: "numeric",
-    month: "numeric",
-  }).formatToParts(new Date());
+  }).format(new Date());
 
-  const year = Number(
-    parts.find((part) => part.type === "year")?.value
-  );
-
-  const month = Number(
-    parts.find((part) => part.type === "month")?.value
-  );
-
-  const startYear = year;
-
-return `${startYear}-${startYear + 1}`;
+  return year;
 };
+
+// ==========================================
+// ADMISSION NUMBER COUNTER
+// ==========================================
+
+const admissionCounterSchema = new mongoose.Schema(
+  {
+    _id: {
+      type: String,
+      required: true,
+    },
+    seq: {
+      type: Number,
+      default: 0,
+    },
+  },
+  {
+    versionKey: false,
+  }
+);
+
+const AdmissionCounter =
+  mongoose.models.AdmissionCounter ||
+  mongoose.model("AdmissionCounter", admissionCounterSchema);
+
+const generateAdmissionNumber = async (academicSession) => {
+  const year = String(academicSession);
+
+  if (!/^\d{4}$/.test(year)) {
+    throw new Error("Invalid academic session.");
+  }
+
+  const counter = await AdmissionCounter.findOneAndUpdate(
+    {
+      _id: `student-admission-${year}`,
+    },
+    {
+      $inc: {
+        seq: 1,
+      },
+    },
+    {
+      new: true,
+      upsert: true,
+      setDefaultsOnInsert: true,
+    }
+  );
+
+  return `AMA-${year}-${String(counter.seq).padStart(3, "0")}`;
+};
+
+// ==========================================
+// APPLICATION NUMBER
+// ==========================================
 
 const makeApplicationNumber = () => {
   const random = Math.floor(100000 + Math.random() * 900000);
+
   return `ADM-${Date.now()}-${random}`;
 };
 
-// Check whether admission is currently open.
+// ==========================================
+// ADMISSION OPEN CHECK
+// ==========================================
+
 const isAdmissionOpen = (settings, now = new Date()) => {
   if (!settings || settings.isOpen !== true) {
     return false;
@@ -56,7 +106,10 @@ const isAdmissionOpen = (settings, now = new Date()) => {
   return true;
 };
 
-// Public: Admission form settings
+// ==========================================
+// PUBLIC ADMISSION SETTINGS
+// ==========================================
+
 export const getPublicAdmissionSettings = async (req, res) => {
   try {
     const settings = await AdmissionSetting.findOne().lean();
@@ -104,7 +157,10 @@ export const getPublicAdmissionSettings = async (req, res) => {
   }
 };
 
-// Public: Submit application
+// ==========================================
+// SUBMIT ONLINE ADMISSION
+// ==========================================
+
 export const submitApplication = async (req, res) => {
   try {
     const body = req.body || {};
@@ -199,8 +255,7 @@ export const submitApplication = async (req, res) => {
       });
     }
 
-    // Always calculate session on backend.
-    // Do not trust the session sent by frontend.
+    // January to December academic session
     const academicSession = getCurrentAcademicSession();
 
     const application = await OnlineAdmission.create({
@@ -249,7 +304,6 @@ export const submitApplication = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Admission application successfully submit ho gayi.",
-
       application: {
         _id: application._id,
         applicationNumber: application.applicationNumber,
@@ -268,7 +322,10 @@ export const submitApplication = async (req, res) => {
   }
 };
 
-// Admin: Dashboard statistics
+// ==========================================
+// ADMIN DASHBOARD
+// ==========================================
+
 export const getAdmissionDashboard = async (req, res) => {
   try {
     const [
@@ -289,14 +346,13 @@ export const getAdmissionDashboard = async (req, res) => {
         .sort({ createdAt: -1 })
         .limit(10)
         .select(
-          "applicationNumber academicSession student admission parents status createdAt"
+          "applicationNumber academicSession student admission parents status studentId createdAt"
         )
         .lean(),
     ]);
 
     return res.json({
       success: true,
-
       academicSession: getCurrentAcademicSession(),
 
       stats: {
@@ -319,7 +375,10 @@ export const getAdmissionDashboard = async (req, res) => {
   }
 };
 
-// Admin: Search/filter/paginate applications
+// ==========================================
+// ADMIN APPLICATION LIST
+// ==========================================
+
 export const getApplications = async (req, res) => {
   try {
     const page = Math.max(
@@ -412,7 +471,10 @@ export const getApplications = async (req, res) => {
   }
 };
 
-// Admin: Single application
+// ==========================================
+// SINGLE APPLICATION
+// ==========================================
+
 export const getApplicationById = async (req, res) => {
   try {
     const id = req.params.id;
@@ -444,10 +506,17 @@ export const getApplicationById = async (req, res) => {
   }
 };
 
-// Admin: Change review status
+// ==========================================
+// APPROVE APPLICATION + CREATE STUDENT
+// ==========================================
+
 export const reviewApplication = async (req, res) => {
   try {
-    const { status, adminRemarks = "" } = req.body || {};
+    const {
+      status,
+      adminRemarks = "",
+      studentDetails = {},
+    } = req.body || {};
 
     if (!validStatuses.includes(status)) {
       return res.status(400).json({
@@ -462,26 +531,7 @@ export const reviewApplication = async (req, res) => {
       ? { _id: id }
       : { applicationNumber: id };
 
-    const application = await OnlineAdmission.findOneAndUpdate(
-      query,
-      {
-        $set: {
-          status,
-          adminRemarks: String(adminRemarks).trim(),
-
-          reviewedAt: new Date(),
-
-          reviewedBy:
-            req.user?.id || req.user?._id
-              ? String(req.user.id || req.user._id)
-              : "admin",
-        },
-      },
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
+    const application = await OnlineAdmission.findOne(query);
 
     if (!application) {
       return res.status(404).json({
@@ -490,29 +540,209 @@ export const reviewApplication = async (req, res) => {
       });
     }
 
-    return res.json({
+    let createdStudent = null;
+
+    if (status === "Approved") {
+      const rollNo = Number(studentDetails.rollNo);
+
+      const section = String(
+        studentDetails.section || ""
+      ).trim();
+
+      // Check existing Student
+      if (application.studentId) {
+        createdStudent = await Student.findById(
+          application.studentId
+        );
+      }
+
+      if (!createdStudent) {
+        createdStudent = await Student.findOne({
+          sourceAdmissionId: application._id,
+        });
+      }
+
+      if (!createdStudent) {
+        if (!Number.isInteger(rollNo) || rollNo <= 0) {
+          return res.status(400).json({
+            success: false,
+            message: "Valid Roll Number enter karein.",
+          });
+        }
+
+        if (!section) {
+          return res.status(400).json({
+            success: false,
+            message: "Section enter karein.",
+          });
+        }
+
+        const studentData = {
+          sourceAdmissionId: application._id,
+
+          rollNo,
+
+          firstName: application.student.firstName,
+
+          houseName: application.student.middleName || "",
+
+          lastName: application.student.lastName || "",
+
+          gender: application.student.gender,
+
+          dob: application.student.dateOfBirth,
+
+          fatherName: application.parents.fatherName,
+
+          motherName: application.parents.motherName || "",
+
+          phone: application.parents.phone,
+
+          email: application.parents.email || "",
+
+          address: [
+            application.address.addressLine,
+            application.address.city,
+            application.address.district,
+            application.address.state,
+            application.address.postalCode,
+          ]
+            .filter(Boolean)
+            .join(", "),
+
+          className: application.admission.classApplyingFor,
+
+          section,
+
+          session: application.academicSession,
+
+          bloodGroup: application.student.bloodGroup || "",
+
+          photo: "",
+
+          status: "Active",
+        };
+
+        // Admission number generation with duplicate protection
+        for (let attempt = 0; attempt < 5; attempt++) {
+          try {
+            const admissionNo = await generateAdmissionNumber(
+              application.academicSession
+            );
+
+            createdStudent = await Student.findOneAndUpdate(
+              {
+                sourceAdmissionId: application._id,
+              },
+              {
+                $setOnInsert: {
+                  ...studentData,
+                  admissionNo,
+                },
+              },
+              {
+                new: true,
+                upsert: true,
+                runValidators: true,
+                setDefaultsOnInsert: true,
+              }
+            );
+
+            break;
+          } catch (createError) {
+            if (createError.code === 11000) {
+              const existing = await Student.findOne({
+                sourceAdmissionId: application._id,
+              });
+
+              if (existing) {
+                createdStudent = existing;
+                break;
+              }
+
+              if (
+                createError.keyPattern?.admissionNo &&
+                attempt < 4
+              ) {
+                continue;
+              }
+            }
+
+            throw createError;
+          }
+        }
+
+        if (!createdStudent) {
+          return res.status(500).json({
+            success: false,
+            message: "Student create nahi ho saka.",
+          });
+        }
+      }
+
+      application.studentId = createdStudent._id;
+    }
+
+    application.status = status;
+    application.adminRemarks = String(adminRemarks).trim();
+    application.reviewedAt = new Date();
+
+    application.reviewedBy = String(
+      req.user?.id || req.user?._id || "admin"
+    );
+
+    await application.save();
+
+    return res.status(200).json({
       success: true,
-      message: `Application status ${status} kar diya gaya.`,
+
+      message:
+        status === "Approved"
+          ? "Admission approved aur Student Management mein student add ho gaya."
+          : `Application status ${status} kar diya gaya.`,
+
       application,
+
+      student: createdStudent
+        ? {
+            _id: createdStudent._id,
+            admissionNo: createdStudent.admissionNo,
+            rollNo: createdStudent.rollNo,
+            firstName: createdStudent.firstName,
+            className: createdStudent.className,
+            section: createdStudent.section,
+            session: createdStudent.session,
+          }
+        : null,
     });
   } catch (error) {
     console.error("REVIEW ADMISSION ERROR:", error);
 
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Duplicate Admission Number ya Student record.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
-      message: "Application review update nahi ho saka.",
+      message:
+        error.message || "Application review update nahi ho saka.",
     });
   }
 };
 
-// Admin: Reports summary
+// ==========================================
+// ADMISSION REPORTS
+// ==========================================
+
 export const getAdmissionReports = async (req, res) => {
   try {
     const requestedSession = String(
       req.query.session || ""
     ).trim();
 
-    // If session is not provided, show current session reports.
     const academicSession =
       requestedSession || getCurrentAcademicSession();
 

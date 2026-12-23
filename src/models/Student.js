@@ -1,11 +1,21 @@
+
 import mongoose from "mongoose";
 
 const studentSchema = new mongoose.Schema(
   {
+    // Online Admission se link aur duplicate prevention
+    sourceAdmissionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "OnlineAdmission",
+      unique: true,
+      sparse: true,
+    },
+
     admissionNo: {
       type: String,
       unique: true,
       required: true,
+      trim: true,
     },
 
     rollNo: {
@@ -20,13 +30,15 @@ const studentSchema = new mongoose.Schema(
     },
 
     houseName: {
-  type: String,
-  default: "",
-  trim: true,
-},
+      type: String,
+      default: "",
+      trim: true,
+    },
+
     lastName: {
       type: String,
       default: "",
+      trim: true,
     },
 
     gender: {
@@ -81,17 +93,18 @@ const studentSchema = new mongoose.Schema(
     },
 
     username: {
-  type: String,
-  unique: true,
-  sparse: true,
-  lowercase: true,
-  trim: true,
-},
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+    },
 
-password: {
-  type: String,
-  select: false,
-},
+    password: {
+      type: String,
+      select: false,
+    },
+
     bloodGroup: {
       type: String,
       default: "",
