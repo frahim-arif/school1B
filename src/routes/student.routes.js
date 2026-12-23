@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -15,22 +14,22 @@ import {
 
 const router = express.Router();
 
-// Create Student
+// Create student
 router.post("/", createStudent);
 
-// Get All Students
+// Get all students
 router.get("/", getStudents);
 
-// Assign or Remove Students from House
+// Assign / remove students from house
 router.patch("/house/assign", assignStudentsToHouse);
 
-// Get Single Student
+// Get single student
 router.get("/:id", getStudentById);
 
-// Update Student
+// Update student
 router.put("/:id", updateStudent);
 
-// Delete Student
+// Delete student
 router.delete("/:id", deleteStudent);
 
 export default router;
