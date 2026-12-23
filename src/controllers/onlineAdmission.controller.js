@@ -750,6 +750,10 @@ const createOrRecoverStudent = async (
 // ==================================================
 
 export const reviewApplication = async (req, res) => {
+  console.log("ONLINE ADMISSION REVIEW CONTROLLER: NEW VERSION", {
+  id: req.params.id,
+  status: req.body?.status,
+});
   try {
     const {
       status,
@@ -786,6 +790,12 @@ export const reviewApplication = async (req, res) => {
         application,
         studentDetails
       );
+      console.log("STUDENT CREATED/LINKED:", {
+  studentId: createdStudent?._id,
+  admissionNo: createdStudent?.admissionNo,
+  rollNo: createdStudent?.rollNo,
+  section: createdStudent?.section,
+});
 
       application.studentId = createdStudent._id;
     }
