@@ -29,9 +29,9 @@ const getCurrentAcademicSession = () => {
     parts.find((part) => part.type === "month")?.value
   );
 
-  const startYear = month >= 4 ? year : year - 1;
+  const startYear = year;
 
-  return `${startYear}-${startYear + 1}`;
+return `${startYear}-${startYear + 1}`;
 };
 
 const makeApplicationNumber = () => {
