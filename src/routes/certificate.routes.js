@@ -1,3 +1,4 @@
+
 import express from "express";
 
 import {
@@ -8,11 +9,12 @@ import {
   revoke,
 } from "../controllers/certificate.controller.js";
 
-import { protect, adminOnly } from "../middleware/auth.js";
+import { protect } from "../middleware/auth.middleware.js";
+import { adminOnly } from "../middleware/adminOnly.js";
 
 const router = express.Router();
 
-// Public verification — login required nahi
+// Public certificate verification
 router.get("/verify/:certificateNumber", verify);
 
 // Admin-only routes
