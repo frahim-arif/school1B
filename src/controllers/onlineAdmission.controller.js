@@ -14,14 +14,19 @@ const validStatuses = [
 const SCHOOL_TIMEZONE = "Asia/Kolkata";
 
 // ==================================================
-// ACADEMIC SESSION: JANUARY TO DECEMBER
+// ==================================================
+// ACADEMIC SESSION: JANUARY TO DECEMBER (TWO-YEAR FORMAT)
 // ==================================================
 
 const getCurrentAcademicSession = () => {
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: SCHOOL_TIMEZONE,
-    year: "numeric",
-  }).format(new Date());
+  const year = Number(
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: SCHOOL_TIMEZONE,
+      year: "numeric",
+    }).format(new Date())
+  );
+
+  return `${year}-${year + 1}`;
 };
 
 // Convert 2026-2027 or 2026/2027 to 2026
