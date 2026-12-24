@@ -2,7 +2,6 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import crypto from "crypto";
 
 const uploadDir = path.resolve("uploads/homework");
 
@@ -30,11 +29,15 @@ const storage = multer.diskStorage({
 
   filename: (_req, file, callback) => {
     const extension = path.extname(file.originalname).toLowerCase();
-    const safeName = `${Date.now()}-${crypto.randomBytes(12).toString("hex")}${extension}`;
+    const safeName = `${Date.now()}-${cryptoRandomName()}${extension}`;
 
     callback(null, safeName);
   },
 });
+
+function cryptoRandomName() {
+  return Math.random().toString(36).slice(2, 14);
+}
 
 function fileFilter(_req, file, callback) {
   const extension = path.extname(file.originalname).toLowerCase();

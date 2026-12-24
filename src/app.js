@@ -108,18 +108,11 @@ app.use(
 
 app.use(
   "/uploads/homework",
-  express.static(
-    path.resolve(process.cwd(), "uploads", "homework"),
-    {
-      dotfiles: "deny",
-      index: false,
-      fallthrough: false,
-      setHeaders: (res) => {
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Access-Control-Allow-Origin", "*");
-      },
-    }
-  )
+  express.static(path.resolve("uploads/homework"), {
+    dotfiles: "deny",
+    index: false,
+    maxAge: "1h",
+  })
 );
 // --------------------
 // Holiday PDF/Image uploads
