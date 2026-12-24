@@ -15,6 +15,11 @@ const attendanceSchema = new mongoose.Schema(
       required: true,
     },
 
+ academicYear: {
+  type: String,
+  default: "",
+  index: true,
+},
     status: {
       type: String,
       enum: ["Present", "Absent", "Late", "Half Day", "Leave"],
@@ -25,11 +30,13 @@ const attendanceSchema = new mongoose.Schema(
       type: String,
       default: "",
       trim: true,
+      maxlength: 500,
     },
 
     markedBy: {
       type: String,
       default: "",
+      trim: true,
     },
   },
   {
@@ -37,10 +44,12 @@ const attendanceSchema = new mongoose.Schema(
   }
 );
 
-// Ek student ki ek date par sirf ek attendance entry
+// One attendance record per student per date.
 attendanceSchema.index(
   { student: 1, date: 1 },
   { unique: true }
 );
+
+attendanceSchema.index({ academicYear: 1, date: 1 });
 
 export default mongoose.model("Attendance", attendanceSchema);
