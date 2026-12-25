@@ -136,7 +136,12 @@ export const markAttendance = async (req, res) => {
     const record = await StaffAttendance.findOneAndUpdate(
       { staffId, date },
       { $set: { status, remarks: remarks || "" } },
-      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+      {
+  returnDocument: "after",
+  upsert: true,
+  runValidators: true,
+  setDefaultsOnInsert: true,
+}
     );
 
     res.json({
