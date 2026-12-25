@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -9,21 +8,18 @@ import {
   deactivateStaff,
 } from "../controllers/staff.controller.js";
 
+import { protect } from "../middleware/auth.middleware.js";
+import { adminOnly } from "../middleware/adminOnly.js";
+
 const router = express.Router();
 
-// GET: Saare staff ki list
+// All staff routes require admin authentication
+router.use(protect, adminOnly);
+
 router.get("/", getStaff);
-
-// POST: Naya staff add karna
 router.post("/", createStaff);
-
-// GET: ID se staff ki details
 router.get("/:id", getStaffById);
-
-// PATCH: Staff details update karna
 router.patch("/:id", updateStaff);
-
-// DELETE: Staff ko Inactive karna
 router.delete("/:id", deactivateStaff);
 
 export default router;

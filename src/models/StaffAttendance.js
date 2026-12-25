@@ -15,8 +15,8 @@ const staffAttendanceSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["Present", "Absent", "Late"],
-      default: "Absent",
+      enum: ["Not Marked", "Present", "Absent", "Late"],
+      default: "Not Marked",
     },
     checkIn: {
       type: Date,

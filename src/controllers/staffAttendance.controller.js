@@ -4,12 +4,12 @@ import Staff from "../models/Staff.js";
 import StaffAttendance from "../models/StaffAttendance.js";
 
 const getToday = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 };
 
 const isValidDate = (value) =>
@@ -19,6 +19,7 @@ const isValidDate = (value) =>
   new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
 
 const validObjectId = (id) => mongoose.isValidObjectId(id);
+
 
 export const getAttendance = async (req, res) => {
   try {
@@ -31,14 +32,21 @@ export const getAttendance = async (req, res) => {
       });
     }
 
-    const staffList = await Staff.find({ status: "Active" })
+    const staffList = await Staff.find({
+      status: "Active",
+    })
       .sort({ firstName: 1, lastName: 1 })
       .lean();
 
-    const records = await StaffAttendance.find({ date }).lean();
+    const records = await StaffAttendance.find({
+      date,
+    }).lean();
 
     const recordMap = new Map(
-      records.map((record) => [String(record.staffId), record])
+      records.map((record) => [
+        String(record.staffId),
+        record,
+      ])
     );
 
     const attendance = staffList.map((staff) => {
@@ -48,32 +56,44 @@ export const getAttendance = async (req, res) => {
         _id: record?._id || null,
         staffId: staff,
         date,
-        status: record?.status || "Absent",
+        status: record?.status || "Not Marked",
         checkIn: record?.checkIn || null,
         checkOut: record?.checkOut || null,
         remarks: record?.remarks || "",
       };
     });
 
-    res.json({
+    return res.status(200).json({
       success: true,
       date,
       attendance,
       summary: {
         total: attendance.length,
-        present: attendance.filter((item) => item.status === "Present").length,
-        absent: attendance.filter((item) => item.status === "Absent").length,
-        late: attendance.filter((item) => item.status === "Late").length,
+        present: attendance.filter(
+          (item) => item.status === "Present"
+        ).length,
+        absent: attendance.filter(
+          (item) => item.status === "Absent"
+        ).length,
+        late: attendance.filter(
+          (item) => item.status === "Late"
+        ).length,
+        notMarked: attendance.filter(
+          (item) => item.status === "Not Marked"
+        ).length,
       },
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("GET STAFF ATTENDANCE ERROR:", error);
+
+    return res.status(500).json({
       success: false,
       message: "Attendance load nahi ho saki",
       error: error.message,
     });
   }
 };
+
 
 export const markAttendance = async (req, res) => {
   try {
@@ -178,7 +198,12 @@ export const checkIn = async (req, res) => {
       });
     } else {
       record.checkIn = now;
-      if (record.status === "Absent") record.status = "Present";
+     if (
+  record.status === "Absent" ||
+  record.status === "Not Marked"
+) {
+  record.status = "Present";
+}
     }
 
     await record.save();
@@ -208,7 +233,17 @@ export const checkOut = async (req, res) => {
         message: "Valid staffId aur date zaroori hain",
       });
     }
+     const staff = await Staff.findOne({
+  _id: staffId,
+  status: "Active",
+});
 
+if (!staff) {
+  return res.status(404).json({
+    success: false,
+    message: "Active staff nahi mila",
+  });
+}
     const record = await StaffAttendance.findOne({ staffId, date });
 
     if (!record || !record.checkIn) {
