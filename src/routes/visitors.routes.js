@@ -33,7 +33,7 @@ router.post("/hit", async (req, res) => {
     const doc = await Visitor.findOneAndUpdate(
       { key: "site" },
       { $inc: { total: 1 } },
-      { new: true, upsert: true }
+      { returnDocument: "after", upsert: true }
     );
 
     res.json({

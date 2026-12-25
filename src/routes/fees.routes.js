@@ -866,9 +866,9 @@ router.patch("/:id/pay", async (req, res) => {
         },
       },
       {
-        new: true,
-        runValidators: true,
-      }
+  returnDocument: "after",
+  runValidators: true,
+}
     );
 
     if (!fee) {

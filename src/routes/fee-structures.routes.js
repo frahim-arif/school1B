@@ -164,7 +164,7 @@ router.put("/:id", async (req, res) => {
         className: validated.className,
         ...validated.fees,
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!structure) {
