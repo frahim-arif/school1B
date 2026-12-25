@@ -117,7 +117,7 @@ export const update = async (req, res) => {
         settings._id,
         { $set: updates },
         {
-          new: true,
+          returnDocument: "after",
           runValidators: true,
         }
       );

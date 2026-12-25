@@ -93,7 +93,10 @@ export const updateClass = async (req, res) => {
     const updatedClass = await ClassModel.findByIdAndUpdate(
       id,
       { $set: updateData },
-      { new: true, runValidators: true }
+      {
+        returnDocument: "after",
+        runValidators: true,
+      }
     );
 
     if (!updatedClass) {

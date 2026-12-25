@@ -62,7 +62,7 @@ export const updateTimetable = async (req, res) => {
     const timetable = await Timetable.findByIdAndUpdate(
       req.params.id,
       req.body,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     )
       .populate("classId")
       .populate("sectionId")

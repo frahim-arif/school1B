@@ -196,7 +196,7 @@ export const updateHomework = async (req, res) => {
     const homework = await Homework.findByIdAndUpdate(
       req.params.id,
       update,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!homework) return fail(res, 404, "Homework nahi mila.");
@@ -283,7 +283,7 @@ export const reviewSubmission = async (req, res) => {
         checkedAt: new Date(),
         checkedBy: req.user?._id || null,
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!submission) return fail(res, 404, "Submission nahi mili.");
@@ -303,7 +303,7 @@ export const getHomeworkSettings = async (req, res) => {
     const settings = await HomeworkSettings.findOneAndUpdate(
       { schoolId: "default" },
       { $setOnInsert: { schoolId: "default" } },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
     );
 
     return res.json({ success: true, data: settings });
@@ -345,7 +345,7 @@ export const saveHomeworkSettings = async (req, res) => {
     const settings = await HomeworkSettings.findOneAndUpdate(
       { schoolId: "default" },
       { $set: update, $setOnInsert: { schoolId: "default" } },
-      { new: true, upsert: true, runValidators: true }
+      { returnDocument: "after", upsert: true, runValidators: true }
     );
 
     return res.json({

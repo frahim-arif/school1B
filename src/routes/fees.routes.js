@@ -850,7 +850,7 @@ router.patch("/:id/pay", async (req, res) => {
     const paymentDate = new Date();
 
     // Conditional atomic update prevents overpayment.
-    const fee = await Fee.findOneAndUpdate(
+      const fee = await Fee.findOneAndUpdate(
       {
         _id: id,
         due: { $gte: payment },
@@ -866,9 +866,9 @@ router.patch("/:id/pay", async (req, res) => {
         },
       },
       {
-  returnDocument: "after",
-  runValidators: true,
-}
+        returnDocument: "after",
+        runValidators: true,
+      }
     );
 
     if (!fee) {

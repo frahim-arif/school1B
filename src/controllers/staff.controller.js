@@ -212,7 +212,7 @@ export const updateStaff = async (req, res) => {
     const staff = await Staff.findByIdAndUpdate(
       req.params.id,
       { $set: safeUpdates },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!staff) {
@@ -244,7 +244,7 @@ export const deactivateStaff = async (req, res) => {
     const staff = await Staff.findByIdAndUpdate(
       req.params.id,
       { $set: { status: "Inactive" } },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!staff) {

@@ -251,7 +251,7 @@ export const updateClassSubject = async (req, res) => {
 
     const assignment = await populateAssignment(
       ClassSubject.findByIdAndUpdate(id, updates, {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       })
     );

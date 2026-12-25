@@ -5,6 +5,7 @@ import Department from "../models/Department.js";
 export const getDepartments = async (req, res) => {
   try {
     const departments = await Department.find().sort({ createdAt: -1 });
+
     return res.status(200).json(departments);
   } catch (error) {
     return res.status(500).json({
@@ -67,7 +68,9 @@ export const updateDepartment = async (req, res) => {
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({ message: "Invalid department ID" });
+      return res.status(400).json({
+        message: "Invalid department ID",
+      });
     }
 
     const { name, code, description, status } = req.body;
@@ -100,11 +103,16 @@ export const updateDepartment = async (req, res) => {
         description: description || "",
         status: status || "Active",
       },
-      { new: true, runValidators: true }
+      {
+        returnDocument: "after",
+        runValidators: true,
+      }
     );
 
     if (!department) {
-      return res.status(404).json({ message: "Department not found" });
+      return res.status(404).json({
+        message: "Department not found",
+      });
     }
 
     return res.status(200).json({
@@ -130,13 +138,17 @@ export const deleteDepartment = async (req, res) => {
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({ message: "Invalid department ID" });
+      return res.status(400).json({
+        message: "Invalid department ID",
+      });
     }
 
     const department = await Department.findByIdAndDelete(id);
 
     if (!department) {
-      return res.status(404).json({ message: "Department not found" });
+      return res.status(404).json({
+        message: "Department not found",
+      });
     }
 
     return res.status(200).json({

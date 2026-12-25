@@ -103,7 +103,7 @@ export const saveAdmissionSettings = async (req, res) => {
       { academicSession: String(academicSession).trim() },
       { $set: update },
       {
-        new: true,
+        returnDocument: "after",
         upsert: true,
         runValidators: true,
         setDefaultsOnInsert: true,

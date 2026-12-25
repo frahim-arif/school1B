@@ -131,7 +131,7 @@ const makeCrud = ({ Model, fields, searchFields, dateField }) => {
       const item = await Model.findByIdAndUpdate(
         req.params.id,
         { $set: payload },
-        { new: true, runValidators: true }
+        { returnDocument: "after", runValidators: true }
       );
 
       if (!item) return sendResponse(res, 404, false, "Record not found");
@@ -225,7 +225,12 @@ export const updateFrontOfficeSettings = async (req, res) => {
     const settings = await FrontOfficeSettings.findOneAndUpdate(
       { settingsKey: "default" },
       { $set: payload, $setOnInsert: { settingsKey: "default" } },
-      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+      {
+        returnDocument: "after",
+        upsert: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      }
     );
 
     return sendResponse(res, 200, true, "Settings updated successfully", settings);

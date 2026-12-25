@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 import Teacher from "../models/Teacher.js";
 import TeacherAttendance from "../models/TeacherAttendance.js";
@@ -170,7 +171,7 @@ export const saveTeacherAttendance = async (req, res) => {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         upsert: true,
         runValidators: true,
         setDefaultsOnInsert: true,

@@ -269,10 +269,14 @@ export const updateEnquiry = async (req, res) => {
       }
     }
 
-    const enquiry = await AdmissionEnquiry.findByIdAndUpdate(id, updates, {
-      new: true,
-      runValidators: true,
-    });
+    const enquiry = await AdmissionEnquiry.findByIdAndUpdate(
+      id,
+      updates,
+      {
+        returnDocument: "after",
+        runValidators: true,
+      }
+    );
 
     if (!enquiry) {
       return sendResponse(res, 404, false, "Enquiry not found");

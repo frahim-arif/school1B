@@ -90,7 +90,10 @@ export const createTimetable = asyncHandler(async (req, res) => {
 
 export const updateTimetable = asyncHandler(async (req, res) => {
   if (!validId(req.params.id)) {
-    return res.status(400).json({ success: false, message: "Invalid timetable ID" });
+    return res.status(400).json({
+      success: false,
+      message: "Invalid timetable ID",
+    });
   }
 
   const payload = { ...req.body };
@@ -98,7 +101,11 @@ export const updateTimetable = asyncHandler(async (req, res) => {
   delete payload.createdAt;
   delete payload.updatedAt;
 
-  if (payload.startTime && payload.endTime && payload.startTime >= payload.endTime) {
+  if (
+    payload.startTime &&
+    payload.endTime &&
+    payload.startTime >= payload.endTime
+  ) {
     return res.status(400).json({
       success: false,
       message: "End time, start time ke baad hona chahiye.",
@@ -108,11 +115,14 @@ export const updateTimetable = asyncHandler(async (req, res) => {
   const data = await AcademicTimetable.findByIdAndUpdate(
     req.params.id,
     { $set: payload },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   );
 
   if (!data) {
-    return res.status(404).json({ success: false, message: "Timetable entry nahi mili." });
+    return res.status(404).json({
+      success: false,
+      message: "Timetable entry nahi mili.",
+    });
   }
 
   res.json({ success: true, message: "Timetable updated", data });
@@ -120,13 +130,19 @@ export const updateTimetable = asyncHandler(async (req, res) => {
 
 export const deleteTimetable = asyncHandler(async (req, res) => {
   if (!validId(req.params.id)) {
-    return res.status(400).json({ success: false, message: "Invalid timetable ID" });
+    return res.status(400).json({
+      success: false,
+      message: "Invalid timetable ID",
+    });
   }
 
   const data = await AcademicTimetable.findByIdAndDelete(req.params.id);
 
   if (!data) {
-    return res.status(404).json({ success: false, message: "Timetable entry nahi mili." });
+    return res.status(404).json({
+      success: false,
+      message: "Timetable entry nahi mili.",
+    });
   }
 
   res.json({ success: true, message: "Timetable deleted" });
@@ -136,7 +152,9 @@ export const deleteTimetable = asyncHandler(async (req, res) => {
 
 export const getCalendar = asyncHandler(async (req, res) => {
   const filter = {};
+
   if (req.query.type) filter.type = req.query.type;
+
   if (req.query.from || req.query.to) {
     filter.date = {};
     if (req.query.from) filter.date.$gte = req.query.from;
@@ -144,6 +162,7 @@ export const getCalendar = asyncHandler(async (req, res) => {
   }
 
   const data = await AcademicCalendar.find(filter).sort({ date: 1 });
+
   res.json({ success: true, data });
 });
 
@@ -157,33 +176,60 @@ export const createCalendarEvent = asyncHandler(async (req, res) => {
     });
   }
 
-  const data = await AcademicCalendar.create({ title, date, type, description });
-  res.status(201).json({ success: true, message: "Calendar event created", data });
+  const data = await AcademicCalendar.create({
+    title,
+    date,
+    type,
+    description,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Calendar event created",
+    data,
+  });
 });
 
 export const updateCalendarEvent = asyncHandler(async (req, res) => {
   if (!validId(req.params.id)) {
-    return res.status(400).json({ success: false, message: "Invalid event ID" });
+    return res.status(400).json({
+      success: false,
+      message: "Invalid event ID",
+    });
   }
 
   const data = await AcademicCalendar.findByIdAndUpdate(
     req.params.id,
     { $set: req.body },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   );
 
-  if (!data) return res.status(404).json({ success: false, message: "Event not found" });
+  if (!data) {
+    return res.status(404).json({
+      success: false,
+      message: "Event not found",
+    });
+  }
 
   res.json({ success: true, message: "Event updated", data });
 });
 
 export const deleteCalendarEvent = asyncHandler(async (req, res) => {
   if (!validId(req.params.id)) {
-    return res.status(400).json({ success: false, message: "Invalid event ID" });
+    return res.status(400).json({
+      success: false,
+      message: "Invalid event ID",
+    });
   }
 
   const data = await AcademicCalendar.findByIdAndDelete(req.params.id);
-  if (!data) return res.status(404).json({ success: false, message: "Event not found" });
+
+  if (!data) {
+    return res.status(404).json({
+      success: false,
+      message: "Event not found",
+    });
+  }
 
   res.json({ success: true, message: "Event deleted" });
 });
@@ -192,6 +238,7 @@ export const deleteCalendarEvent = asyncHandler(async (req, res) => {
 
 export const getSyllabus = asyncHandler(async (req, res) => {
   const filter = {};
+
   if (req.query.className) filter.className = req.query.className;
   if (req.query.subject) filter.subject = req.query.subject;
   if (req.query.status) filter.status = req.query.status;
@@ -216,32 +263,54 @@ export const createSyllabus = asyncHandler(async (req, res) => {
   }
 
   const data = await AcademicSyllabus.create(req.body);
-  res.status(201).json({ success: true, message: "Syllabus entry created", data });
+
+  res.status(201).json({
+    success: true,
+    message: "Syllabus entry created",
+    data,
+  });
 });
 
 export const updateSyllabus = asyncHandler(async (req, res) => {
   if (!validId(req.params.id)) {
-    return res.status(400).json({ success: false, message: "Invalid syllabus ID" });
+    return res.status(400).json({
+      success: false,
+      message: "Invalid syllabus ID",
+    });
   }
 
   const data = await AcademicSyllabus.findByIdAndUpdate(
     req.params.id,
     { $set: req.body },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   );
 
-  if (!data) return res.status(404).json({ success: false, message: "Syllabus entry not found" });
+  if (!data) {
+    return res.status(404).json({
+      success: false,
+      message: "Syllabus entry not found",
+    });
+  }
 
   res.json({ success: true, message: "Syllabus updated", data });
 });
 
 export const deleteSyllabus = asyncHandler(async (req, res) => {
   if (!validId(req.params.id)) {
-    return res.status(400).json({ success: false, message: "Invalid syllabus ID" });
+    return res.status(400).json({
+      success: false,
+      message: "Invalid syllabus ID",
+    });
   }
 
   const data = await AcademicSyllabus.findByIdAndDelete(req.params.id);
-  if (!data) return res.status(404).json({ success: false, message: "Syllabus entry not found" });
+
+  if (!data) {
+    return res.status(404).json({
+      success: false,
+      message: "Syllabus entry not found",
+    });
+  }
 
   res.json({ success: true, message: "Syllabus deleted" });
 });
@@ -273,8 +342,11 @@ export const updateAcademicSettings = asyncHandler(async (req, res) => {
   ];
 
   const payload = {};
+
   for (const field of allowedFields) {
-    if (req.body[field] !== undefined) payload[field] = req.body[field];
+    if (req.body[field] !== undefined) {
+      payload[field] = req.body[field];
+    }
   }
 
   if (
@@ -291,7 +363,12 @@ export const updateAcademicSettings = asyncHandler(async (req, res) => {
   const data = await AcademicSettings.findOneAndUpdate(
     {},
     { $set: payload },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    {
+      returnDocument: "after",
+      upsert: true,
+      runValidators: true,
+      setDefaultsOnInsert: true,
+    }
   );
 
   res.json({ success: true, message: "Academic settings saved", data });

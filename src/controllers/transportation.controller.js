@@ -156,7 +156,7 @@ const updateRecord = async (Model, req, res) => {
       req.params.id,
       req.body,
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -717,7 +717,7 @@ export const saveAttendance = async (req, res) => {
           },
         },
         {
-          new: true,
+          returnDocument: "after",
           upsert: true,
           runValidators: true,
           setDefaultsOnInsert: true,
@@ -1023,7 +1023,7 @@ export const updateSettings = async (req, res) => {
       { key: "transport" },
       { $set: data, $setOnInsert: { key: "transport" } },
       {
-        new: true,
+        returnDocument: "after",
         upsert: true,
         runValidators: true,
       }

@@ -49,7 +49,7 @@ const generateCertificateNumber = async () => {
       await CertificateSetting.findOneAndUpdate(
         { _id: setting._id },
         { $inc: { nextCertificateNumber: 1 } },
-        { new: false }
+        { returnDocument: "before" }
       );
 
     if (!updatedSetting) {
@@ -605,7 +605,7 @@ export const revoke = async (req, res) => {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );

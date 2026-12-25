@@ -44,7 +44,7 @@ async function getSettings() {
   return NoticeSettings.findOneAndUpdate(
     { key: "school-notice-settings" },
     { $setOnInsert: { key: "school-notice-settings" } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
   );
 }
 
@@ -432,7 +432,7 @@ export const recordNoticeView = asyncHandler(async (req, res) => {
   const notice = await Notice.findByIdAndUpdate(
     req.params.id,
     { $inc: { views: 1 } },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!notice) {

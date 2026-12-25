@@ -321,7 +321,7 @@ export const updateStudent = async (req, res) => {
       id,
       { $set: updateData },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     ).select("-password");

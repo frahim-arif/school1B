@@ -348,7 +348,7 @@ export const issueBook = async (req, res) => {
     const book = await Book.findOneAndUpdate(
       { _id: bookId, availableQuantity: { $gt: 0 } },
       { $inc: { availableQuantity: -1 } },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!book) {
@@ -402,7 +402,7 @@ export const returnBook = async (req, res) => {
         returnedAt: null,
       },
       { $set: { returnedAt: new Date() } },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!issue) {

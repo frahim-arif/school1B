@@ -89,11 +89,11 @@ const generateAdmissionNumber = async (academicSession) => {
         seq: 1,
       },
     },
-    {
-      new: true,
-      upsert: true,
-      setDefaultsOnInsert: true,
-    }
+   {
+  returnDocument: "after",
+  upsert: true,
+  setDefaultsOnInsert: true,
+}
   );
 
   return `AMA-${year}-${String(counter.seq).padStart(3, "0")}`;
@@ -714,11 +714,11 @@ const createOrRecoverStudent = async (
           },
         },
         {
-          new: true,
-          upsert: true,
-          runValidators: true,
-          setDefaultsOnInsert: true,
-        }
+  returnDocument: "after",
+  upsert: true,
+  runValidators: true,
+  setDefaultsOnInsert: true,
+}
       );
 
       return created;

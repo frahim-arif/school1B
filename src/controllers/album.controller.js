@@ -51,8 +51,15 @@ export const getAlbums = async (req, res) => {
 // POST /api/gallery/albums
 export const createAlbum = async (req, res) => {
   try {
-    const { title, description, coverImage, category, eventDate, items, isPublished } =
-      req.body;
+    const {
+      title,
+      description,
+      coverImage,
+      category,
+      eventDate,
+      items,
+      isPublished,
+    } = req.body;
 
     if (!title?.trim()) {
       return res.status(400).json({
@@ -93,7 +100,9 @@ export const createAlbum = async (req, res) => {
       eventDate: eventDate || null,
       items: itemIds,
       isPublished:
-        isPublished === undefined ? true : isPublished === true || isPublished === "true",
+        isPublished === undefined
+          ? true
+          : isPublished === true || isPublished === "true",
     });
 
     return res.status(201).json({
@@ -182,6 +191,7 @@ export const updateAlbum = async (req, res) => {
           message: "Album title cannot be empty.",
         });
       }
+
       updates.title = String(updates.title).trim();
     }
 
@@ -217,7 +227,7 @@ export const updateAlbum = async (req, res) => {
     if (updates.eventDate === "") updates.eventDate = null;
 
     const album = await Album.findByIdAndUpdate(id, updates, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }).populate("items");
 

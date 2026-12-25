@@ -145,7 +145,7 @@ export const createStructure = async (req, res) => {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         upsert: true,
         runValidators: true,
         setDefaultsOnInsert: true,
@@ -199,7 +199,7 @@ export const updateStructure = async (req, res) => {
     const structure = await SalaryStructure.findByIdAndUpdate(
       req.params.id,
       { $set: update },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     ).populate("staff", "firstName lastName staffId designation department");
 
     if (!structure) {
@@ -463,7 +463,7 @@ export const updatePayrollPayment = async (req, res) => {
     const record = await PayrollRecord.findByIdAndUpdate(
       req.params.id,
       { $set: update },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     ).populate(
       "staff",
       "firstName lastName staffId designation department"
@@ -646,7 +646,7 @@ export const updatePayrollSettings = async (req, res) => {
     const settings = await PayrollSetting.findOneAndUpdate(
       {},
       { $set: update },
-      { new: true, upsert: true, runValidators: true }
+      { returnDocument: "after", upsert: true, runValidators: true }
     );
 
     res.json({
