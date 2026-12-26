@@ -57,6 +57,7 @@ import onlineAdmissionRoutes from "./routes/onlineAdmission.routes.js";
 import admissionSettingRoutes from "./routes/admissionSetting.routes.js";
 import studentAuthRoutes from "./routes/studentAuth.routes.js";
 import transportationRoutes from "./routes/transportation.routes.js";
+import discountRoutes from "./routes/discount.routes.js";
 
 const app = express();
 // --------------------
@@ -125,6 +126,12 @@ app.use(
   )
 );
 
+app.use(
+  "/api/finance/discounts",
+  protect,
+  adminOnly,
+  discountRoutes
+);
 // --------------------
 // API Routes
 // --------------------
