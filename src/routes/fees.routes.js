@@ -1,3 +1,4 @@
+
 import Student from "../models/Student.js";
 import express from "express";
 import mongoose from "mongoose";
@@ -16,13 +17,18 @@ const ALLOWED_METHODS = [
 
 function makeReceiptNumber() {
   const date = new Date();
+
   const datePart = [
     date.getFullYear(),
     String(date.getMonth() + 1).padStart(2, "0"),
     String(date.getDate()).padStart(2, "0"),
   ].join("");
 
-  const randomPart = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const randomPart = Math.random()
+    .toString(36)
+    .slice(2, 8)
+    .toUpperCase();
+
   return `RCPT-${datePart}-${randomPart}`;
 }
 
@@ -56,6 +62,7 @@ function parsePaymentDate(value) {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
+
   const date = new Date(year, month - 1, day, 12, 0, 0);
 
   if (
@@ -69,17 +76,32 @@ function parsePaymentDate(value) {
   return date;
 }
 
+function addSessionFilter(filter, query = {}) {
+  const session = String(query.session || "").trim();
+
+  if (session) {
+    filter.session = session;
+  }
+
+  return filter;
+}
+
 function buildFeeFilter(query = {}) {
   const filter = {};
+
   const search = String(query.search || "").trim();
   const className = String(query.className || "").trim();
   const status = String(query.status || "").trim();
 
-  if (className) filter.className = className;
+  if (className) {
+    filter.className = className;
+  }
 
   if (["Paid", "Partial", "Pending"].includes(status)) {
     filter.status = status;
   }
+
+  addSessionFilter(filter, query);
 
   if (query.from || query.to) {
     filter.createdAt = {};
@@ -123,15 +145,20 @@ function buildFeeFilter(query = {}) {
 
 function buildTransactionFilter(query = {}) {
   const filter = {};
+
   const search = String(query.search || "").trim();
   const className = String(query.className || "").trim();
   const paymentMethod = String(query.paymentMethod || "").trim();
 
-  if (className) filter.className = className;
+  if (className) {
+    filter.className = className;
+  }
 
   if (ALLOWED_METHODS.includes(paymentMethod)) {
     filter.paymentMethod = paymentMethod;
   }
+
+  addSessionFilter(filter, query);
 
   if (query.from || query.to) {
     filter.paymentDate = {};
@@ -178,8 +205,33 @@ function csvCell(value) {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+function getPagination(query = {}) {
+  const page = Math.max(
+    1,
+    Number.parseInt(query.page, 10) || 1
+  );
 
+  const limit = Math.min(
+    100,
+    Math.max(1, Number.parseInt(query.limit, 10) || 20)
+  );
+
+  return { page, limit };
+}
+
+function paginationData(page, limit, totalRecords) {
+  return {
+    page,
+    limit,
+    totalRecords,
+    totalPages: Math.ceil(totalRecords / limit),
+  };
+}
+
+// --------------------------------------------------
 // GET /api/fees/students/search
+// --------------------------------------------------
+
 router.get("/students/search", async (req, res) => {
   try {
     const search = String(
@@ -193,11 +245,17 @@ router.get("/students/search", async (req, res) => {
     const filter = { status: "Active" };
 
     if (className) {
-      filter.className = new RegExp(escapeRegex(className), "i");
+      filter.className = new RegExp(
+        escapeRegex(className),
+        "i"
+      );
     }
 
     if (section) {
-      filter.section = new RegExp(escapeRegex(section), "i");
+      filter.section = new RegExp(
+        escapeRegex(section),
+        "i"
+      );
     }
 
     if (rollNo) {
@@ -222,7 +280,9 @@ router.get("/students/search", async (req, res) => {
       ];
 
       if (/^\d+$/.test(search)) {
-        filter.$or.push({ rollNo: Number(search) });
+        filter.$or.push({
+          rollNo: Number(search),
+        });
       }
     }
 
@@ -238,7 +298,11 @@ router.get("/students/search", async (req, res) => {
       .select(
         "_id admissionNo rollNo firstName houseName lastName className section session phone status"
       )
-      .sort({ className: 1, section: 1, rollNo: 1 })
+      .sort({
+        className: 1,
+        section: 1,
+        rollNo: 1,
+      })
       .limit(30)
       .lean();
 
@@ -273,12 +337,16 @@ router.get("/students/search", async (req, res) => {
   }
 });
 
-
+// --------------------------------------------------
 // GET /api/fees
+// Optional: ?search=AMA-2026-001&session=2026-2027
+// --------------------------------------------------
+
 router.get("/", async (req, res) => {
   try {
-    const search = String(req.query.search || "").trim();
     const filter = {};
+
+    const search = String(req.query.search || "").trim();
 
     if (search) {
       const regex = new RegExp(escapeRegex(search), "i");
@@ -291,12 +359,19 @@ router.get("/", async (req, res) => {
       ];
     }
 
-    const fees = await Fee.find(filter).sort({ createdAt: -1 }).lean();
+    addSessionFilter(filter, req.query);
+
+    const fees = await Fee.find(filter)
+      .sort({ createdAt: -1 })
+      .lean();
 
     return res.json({
       success: true,
       count: fees.length,
-      fees: fees.map((fee) => ({ ...fee, class: fee.className })),
+      fees: fees.map((fee) => ({
+        ...fee,
+        class: fee.className,
+      })),
     });
   } catch (error) {
     console.error("Get fees error:", error);
@@ -308,13 +383,23 @@ router.get("/", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // GET /api/fees/summary
+// --------------------------------------------------
+
 router.get("/summary", async (req, res) => {
   try {
     const { start, end } = getLocalDayRange();
 
+    const feeFilter = {};
+    const transactionFilter = {};
+
+    addSessionFilter(feeFilter, req.query);
+    addSessionFilter(transactionFilter, req.query);
+
     const [totals, today] = await Promise.all([
       Fee.aggregate([
+        { $match: feeFilter },
         {
           $group: {
             _id: null,
@@ -324,9 +409,23 @@ router.get("/summary", async (req, res) => {
           },
         },
       ]),
+
       FeeTransaction.aggregate([
-        { $match: { paymentDate: { $gte: start, $lt: end } } },
-        { $group: { _id: null, total: { $sum: "$amount" } } },
+        {
+          $match: {
+            ...transactionFilter,
+            paymentDate: {
+              $gte: start,
+              $lt: end,
+            },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+          },
+        },
       ]),
     ]);
 
@@ -355,15 +454,14 @@ router.get("/summary", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // GET /api/fees/history
+// --------------------------------------------------
+
 router.get("/history", async (req, res) => {
   try {
     const filter = buildFeeFilter(req.query);
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(
-      100,
-      Math.max(1, Number.parseInt(req.query.limit, 10) || 20)
-    );
+    const { page, limit } = getPagination(req.query);
 
     const [fees, count] = await Promise.all([
       Fee.find(filter)
@@ -371,19 +469,18 @@ router.get("/history", async (req, res) => {
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
+
       Fee.countDocuments(filter),
     ]);
 
     return res.json({
       success: true,
       count,
-      fees: fees.map((fee) => ({ ...fee, class: fee.className })),
-      pagination: {
-        page,
-        limit,
-        totalPages: Math.ceil(count / limit),
-        totalRecords: count,
-      },
+      fees: fees.map((fee) => ({
+        ...fee,
+        class: fee.className,
+      })),
+      pagination: paginationData(page, limit, count),
     });
   } catch (error) {
     console.error("Fee history error:", error);
@@ -395,22 +492,25 @@ router.get("/history", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // GET /api/fees/transactions
+// --------------------------------------------------
+
 router.get("/transactions", async (req, res) => {
   try {
     const filter = buildTransactionFilter(req.query);
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(
-      100,
-      Math.max(1, Number.parseInt(req.query.limit, 10) || 20)
-    );
+    const { page, limit } = getPagination(req.query);
 
     const [transactions, count] = await Promise.all([
       FeeTransaction.find(filter)
-        .sort({ paymentDate: -1, createdAt: -1 })
+        .sort({
+          paymentDate: -1,
+          createdAt: -1,
+        })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
+
       FeeTransaction.countDocuments(filter),
     ]);
 
@@ -418,12 +518,7 @@ router.get("/transactions", async (req, res) => {
       success: true,
       count,
       transactions,
-      pagination: {
-        page,
-        limit,
-        totalPages: Math.ceil(count / limit),
-        totalRecords: count,
-      },
+      pagination: paginationData(page, limit, count),
     });
   } catch (error) {
     console.error("Fee transactions error:", error);
@@ -435,7 +530,10 @@ router.get("/transactions", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // GET /api/fees/reports
+// --------------------------------------------------
+
 router.get("/reports", async (req, res) => {
   try {
     const feeFilter = buildFeeFilter(req.query);
@@ -460,10 +558,17 @@ router.get("/reports", async (req, res) => {
           },
         },
       ]),
+
       Fee.aggregate([
         { $match: feeFilter },
-        { $group: { _id: "$status", count: { $sum: 1 } } },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+          },
+        },
       ]),
+
       Fee.aggregate([
         { $match: feeFilter },
         {
@@ -477,6 +582,7 @@ router.get("/reports", async (req, res) => {
         },
         { $sort: { _id: 1 } },
       ]),
+
       FeeTransaction.aggregate([
         { $match: transactionFilter },
         {
@@ -488,6 +594,7 @@ router.get("/reports", async (req, res) => {
         },
         { $sort: { total: -1 } },
       ]),
+
       FeeTransaction.countDocuments(transactionFilter),
     ]);
 
@@ -500,16 +607,28 @@ router.get("/reports", async (req, res) => {
 
     return res.json({
       success: true,
+
       summary: {
         ...summary,
         transactions: transactionCount,
+
         collectionRate: summary.totalFee
-          ? Number(((summary.collected / summary.totalFee) * 100).toFixed(2))
+          ? Number(
+              (
+                (summary.collected / summary.totalFee) *
+                100
+              ).toFixed(2)
+            )
           : 0,
+
         statusCounts: Object.fromEntries(
-          statusCounts.map((item) => [item._id, item.count])
+          statusCounts.map((item) => [
+            item._id,
+            item.count,
+          ])
         ),
       },
+
       classWise: classWise.map((item) => ({
         className: item._id || "Unassigned",
         totalFee: item.totalFee,
@@ -517,6 +636,7 @@ router.get("/reports", async (req, res) => {
         due: item.due,
         students: item.students,
       })),
+
       paymentMethods: paymentMethods.map((item) => ({
         method: item._id,
         total: item.total,
@@ -533,7 +653,10 @@ router.get("/reports", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // GET /api/fees/reports/export
+// --------------------------------------------------
+
 router.get("/reports/export", async (req, res) => {
   try {
     const filter = buildTransactionFilter(req.query);
@@ -547,6 +670,9 @@ router.get("/reports/export", async (req, res) => {
       "Admission No",
       "Student",
       "Class",
+      "Section",
+      "Roll No",
+      "Session",
       "Amount",
       "Payment Method",
       "Payment Date",
@@ -559,19 +685,30 @@ router.get("/reports/export", async (req, res) => {
       item.admissionNo,
       item.student,
       item.className,
+      item.section,
+      item.rollNo,
+      item.session,
       item.amount,
       item.paymentMethod,
-      item.paymentDate ? new Date(item.paymentDate).toISOString() : "",
+      item.paymentDate
+        ? new Date(item.paymentDate).toISOString()
+        : "",
       item.collectedBy,
       item.remarks,
     ]);
 
     const csv = [
       columns.map(csvCell).join(","),
-      ...rows.map((row) => row.map(csvCell).join(",")),
+      ...rows.map((row) =>
+        row.map(csvCell).join(",")
+      ),
     ].join("\r\n");
 
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Type",
+      "text/csv; charset=utf-8"
+    );
+
     res.setHeader(
       "Content-Disposition",
       'attachment; filename="fee-transactions.csv"'
@@ -588,7 +725,10 @@ router.get("/reports/export", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // GET /api/fees/:id/transactions
+// --------------------------------------------------
+
 router.get("/:id/transactions", async (req, res) => {
   try {
     const { id } = req.params;
@@ -604,13 +744,20 @@ router.get("/:id/transactions", async (req, res) => {
       });
     }
 
-    const transactions = await FeeTransaction.find({ feeId: fee._id })
-      .sort({ paymentDate: -1 })
+    const transactions = await FeeTransaction.find({
+      feeId: fee._id,
+    })
+      .sort({
+        paymentDate: -1,
+        createdAt: -1,
+      })
       .lean();
 
     return res.json({
       success: true,
       receipt: fee.receipt,
+      feeId: fee._id,
+      session: fee.session || "",
       transactions,
     });
   } catch (error) {
@@ -623,7 +770,10 @@ router.get("/:id/transactions", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // GET /api/fees/:id
+// --------------------------------------------------
+
 router.get("/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -641,7 +791,10 @@ router.get("/:id", async (req, res) => {
 
     return res.json({
       success: true,
-      fee: { ...fee, class: fee.className },
+      fee: {
+        ...fee,
+        class: fee.className,
+      },
     });
   } catch (error) {
     console.error("Get fee detail error:", error);
@@ -653,7 +806,11 @@ router.get("/:id", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // POST /api/fees
+// Create one fee record for student + class + session
+// --------------------------------------------------
+
 router.post("/", async (req, res) => {
   let createdFeeId = null;
 
@@ -664,6 +821,9 @@ router.post("/", async (req, res) => {
       student,
       className,
       class: classValue,
+      section = "",
+      rollNo = null,
+      session,
       amount,
       paid = 0,
       paymentMethod = "Cash",
@@ -674,28 +834,55 @@ router.post("/", async (req, res) => {
 
     const total = Number(amount);
     const paidAmount = Number(paid);
-    const finalClass = String(className || classValue || "").trim();
+
+    const finalClass = String(
+      className || classValue || ""
+    ).trim();
+
+    const finalAdmissionNo = String(
+      admissionNo || ""
+    ).trim();
+
+    const finalStudent = String(student || "").trim();
+    const finalSection = String(section || "").trim();
+    const finalSession = String(session || "").trim();
+
+    const finalRollNo =
+      rollNo === "" ||
+      rollNo === null ||
+      rollNo === undefined
+        ? null
+        : Number(rollNo);
 
     if (
-      typeof admissionNo !== "string" ||
-      !admissionNo.trim() ||
-      typeof student !== "string" ||
-      !student.trim() ||
+      !finalAdmissionNo ||
+      !finalStudent ||
       !finalClass ||
+      !finalSession ||
       !Number.isFinite(total) ||
       total <= 0 ||
       !Number.isFinite(paidAmount) ||
       paidAmount < 0 ||
-      paidAmount > total
+      paidAmount > total ||
+      (
+        finalRollNo !== null &&
+        (
+          !Number.isInteger(finalRollNo) ||
+          finalRollNo < 0
+        )
+      )
     ) {
       return res.status(400).json({
         success: false,
         message:
-          "Provide student name, admission number, class, valid total fee and payment between zero and total fee.",
+          "Provide student name, admission number, class, session, valid total fee, roll number and payment between zero and total fee.",
       });
     }
 
-    if (studentId && !mongoose.isValidObjectId(studentId)) {
+    if (
+      studentId &&
+      !mongoose.isValidObjectId(studentId)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid student ID.",
@@ -722,22 +909,48 @@ router.post("/", async (req, res) => {
       }
     }
 
+    // Prevent duplicate fee records for the same
+    // student, class and academic session.
+    const existingFee = await Fee.findOne({
+      admissionNo: finalAdmissionNo,
+      className: finalClass,
+      session: finalSession,
+    }).lean();
+
+    if (existingFee) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Fee record already exists for this student, class and session. Please collect payment as an installment.",
+        fee: {
+          ...existingFee,
+          class: existingFee.className,
+        },
+      });
+    }
+
     let fee;
 
-    // Retry receipt generation only when a duplicate receipt occurs.
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         fee = await Fee.create({
           receipt: makeReceiptNumber(),
+
           studentId: studentId || null,
-          admissionNo: admissionNo.trim(),
-          student: student.trim(),
+          admissionNo: finalAdmissionNo,
+          student: finalStudent,
           className: finalClass,
+          section: finalSection,
+          rollNo: finalRollNo,
+          session: finalSession,
+
           amount: total,
           paid: paidAmount,
-          due: total - paidAmount,
+          due: Number((total - paidAmount).toFixed(2)),
+
           paymentDate: finalPaymentDate,
           status: getPaymentStatus(total, paidAmount),
+
           paymentMethod,
           remarks: String(remarks || "").trim(),
           collectedBy: String(collectedBy || "").trim(),
@@ -746,24 +959,40 @@ router.post("/", async (req, res) => {
         createdFeeId = fee._id;
         break;
       } catch (error) {
-        if (error.code === 11000 && attempt < 2) continue;
+        // Retry only for duplicate receipt number.
+        if (
+          error.code === 11000 &&
+          error.keyPattern?.receipt &&
+          attempt < 2
+        ) {
+          continue;
+        }
+
         throw error;
       }
     }
 
     if (!fee) {
-      throw new Error("Unable to generate a unique receipt number.");
+      throw new Error(
+        "Unable to generate a unique receipt number."
+      );
     }
 
+    // Create first payment transaction if initial payment > 0.
     if (paidAmount > 0) {
       try {
         await FeeTransaction.create({
           feeId: fee._id,
           receipt: fee.receipt,
+
           studentId: fee.studentId,
           admissionNo: fee.admissionNo,
           student: fee.student,
           className: fee.className,
+          section: fee.section,
+          rollNo: fee.rollNo,
+          session: fee.session,
+
           amount: paidAmount,
           paymentMethod,
           paymentDate: finalPaymentDate,
@@ -780,7 +1009,10 @@ router.post("/", async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Fee record created successfully.",
-      fee: { ...fee.toObject(), class: fee.className },
+      fee: {
+        ...fee.toObject(),
+        class: fee.className,
+      },
     });
   } catch (error) {
     console.error("Create fee error:", error);
@@ -796,7 +1028,8 @@ router.post("/", async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "Receipt number conflict. Please try again.",
+        message:
+          "A fee record already exists for this student, class and session, or receipt number conflict occurred.",
       });
     }
 
@@ -807,14 +1040,25 @@ router.post("/", async (req, res) => {
   }
 });
 
+// --------------------------------------------------
 // PATCH /api/fees/:id/pay
+// Add installment to existing fee record
+// --------------------------------------------------
+
 router.patch("/:id/pay", async (req, res) => {
   try {
     const { id } = req.params;
+
     const payment = Number(req.body.payment);
     const paymentMethod = req.body.paymentMethod || "Cash";
-    const collectedBy = String(req.body.collectedBy || "").trim();
-    const remarks = String(req.body.remarks || "").trim();
+
+    const collectedBy = String(
+      req.body.collectedBy || ""
+    ).trim();
+
+    const remarks = String(
+      req.body.remarks || ""
+    ).trim();
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -837,7 +1081,17 @@ router.patch("/:id/pay", async (req, res) => {
       });
     }
 
-    // Capture original values for rollback.
+    const paymentDate = parsePaymentDate(
+      req.body.paymentDate
+    );
+
+    if (!paymentDate) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment date. Use YYYY-MM-DD.",
+      });
+    }
+
     const originalFee = await Fee.findById(id).lean();
 
     if (!originalFee) {
@@ -847,27 +1101,52 @@ router.patch("/:id/pay", async (req, res) => {
       });
     }
 
-    const paymentDate = new Date();
-
-    // Conditional atomic update prevents overpayment.
-      const fee = await Fee.findOneAndUpdate(
+    // Atomic balance update.
+    // The due condition prevents overpayment.
+    const fee = await Fee.findOneAndUpdate(
       {
         _id: id,
         due: { $gte: payment },
       },
-      {
-        $inc: {
-          paid: payment,
-          due: -payment,
+      [
+        {
+          $set: {
+            paid: {
+              $add: [
+                { $ifNull: ["$paid", 0] },
+                payment,
+              ],
+            },
+
+            due: {
+              $subtract: ["$due", payment],
+            },
+
+            paymentDate: paymentDate,
+            paymentMethod: paymentMethod,
+
+            status: {
+              $cond: [
+                {
+                  $gte: [
+                    {
+                      $add: [
+                        { $ifNull: ["$paid", 0] },
+                        payment,
+                      ],
+                    },
+                    "$amount",
+                  ],
+                },
+                "Paid",
+                "Partial",
+              ],
+            },
+          },
         },
-        $set: {
-          paymentDate,
-          paymentMethod,
-        },
-      },
+      ],
       {
         returnDocument: "after",
-        runValidators: true,
       }
     );
 
@@ -884,28 +1163,51 @@ router.patch("/:id/pay", async (req, res) => {
       return res.status(400).json({
         success: false,
         message: `Payment cannot exceed the remaining due of ${existing.due}.`,
+        due: existing.due,
       });
     }
 
-    fee.status = getPaymentStatus(fee.amount, fee.paid);
-    await fee.save();
-
+    // Save a separate transaction/receipt for this installment.
     try {
-      await FeeTransaction.create({
+      const transaction = await FeeTransaction.create({
         feeId: fee._id,
-        receipt: fee.receipt,
+        receipt: makeReceiptNumber(),
+
         studentId: fee.studentId,
         admissionNo: fee.admissionNo,
         student: fee.student,
         className: fee.className,
+        section: fee.section || "",
+        rollNo: fee.rollNo ?? null,
+        session: fee.session || "",
+
         amount: payment,
         paymentMethod,
         paymentDate,
-        collectedBy: collectedBy || fee.collectedBy || "",
+
+        collectedBy:
+          collectedBy || fee.collectedBy || "",
+
         remarks,
       });
+
+      return res.json({
+        success: true,
+        message: "Payment recorded successfully.",
+        fee: {
+          ...fee.toObject(),
+          class: fee.className,
+        },
+        transaction,
+      });
     } catch (transactionError) {
-      // Roll back only if the fee still has the values written by this request.
+      console.error(
+        "Payment transaction save error:",
+        transactionError
+      );
+
+      // Roll back only if no later payment has changed
+      // this fee record after this request.
       try {
         const rollback = await Fee.updateOne(
           {
@@ -913,16 +1215,20 @@ router.patch("/:id/pay", async (req, res) => {
             paid: fee.paid,
             due: fee.due,
             paymentDate,
+            paymentMethod,
           },
           {
             $inc: {
               paid: -payment,
               due: payment,
             },
+
             $set: {
               status: originalFee.status,
-              paymentDate: originalFee.paymentDate ?? null,
-              paymentMethod: originalFee.paymentMethod,
+              paymentDate:
+                originalFee.paymentDate ?? null,
+              paymentMethod:
+                originalFee.paymentMethod || "Cash",
             },
           }
         );
@@ -934,10 +1240,11 @@ router.patch("/:id/pay", async (req, res) => {
           );
         }
       } catch (rollbackError) {
-        console.error("Fee rollback error:", rollbackError);
+        console.error(
+          "Fee rollback error:",
+          rollbackError
+        );
       }
-
-      console.error("Payment transaction save error:", transactionError);
 
       return res.status(500).json({
         success: false,
@@ -945,12 +1252,6 @@ router.patch("/:id/pay", async (req, res) => {
           "Payment transaction could not be saved. Please verify the fee record before retrying.",
       });
     }
-
-    return res.json({
-      success: true,
-      message: "Payment recorded successfully.",
-      fee: { ...fee.toObject(), class: fee.className },
-    });
   } catch (error) {
     console.error("Collect payment error:", error);
 
