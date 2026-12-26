@@ -24,6 +24,7 @@ import teacherAttendanceRoutes from "./routes/teacherAttendance.routes.js";
 import departmentRoutes from "./routes/department.routes.js";
 import leaveRoutes from "./routes/leave.routes.js";
 import attendanceSettingsRoutes from "./routes/attendanceSettings.routes.js";
+import financeRoutes from "./routes/finance.routes.js";
 
 
 // Holiday routes — import only once
@@ -161,6 +162,7 @@ app.use("/api/admission-settings", admissionSettingRoutes);
 app.use("/api/visitors", visitorRoutes);
 app.use("/api/student-auth", studentAuthRoutes);
 app.use("/api/transportation", transportationRoutes);
+app.use("/api/finance", financeRoutes);
 
 
 
